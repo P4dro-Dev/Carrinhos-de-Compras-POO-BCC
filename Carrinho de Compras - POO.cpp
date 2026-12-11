@@ -1,19 +1,3 @@
-#include <iostream>
-#include <vector>
-#include <string>
-#include <iomanip>
-#include <sstream>
-
-using namespace std;
-
-class IOperacoesCarrinho {
-public:
-    virtual bool adicionarItem(string nome, double preco, int qtd) = 0;
-    virtual bool removerItem(string nome) = 0;
-    virtual double consultarTotal() = 0;
-    virtual void exibirCarrinho() = 0;
-    virtual ~IOperacoesCarrinho() {}
-};
 
 class IDesconto {
 public:
@@ -22,17 +6,17 @@ public:
 };
 
 class Carrinho : public IOperacoesCarrinho {
-protected:
+private:
     string codigo;
     string cliente;
     double total;
     vector<string> itens;
     vector<string> historico;
-
     vector<string> nomesProdutos;
     vector<double> subtotaisProdutos;
     vector<int> quantidadesProdutos;
 
+protected:
     string formatarValor(double valor) {
         ostringstream out;
         out << fixed << setprecision(2) << valor;
@@ -41,6 +25,38 @@ protected:
 
     void registrarHistorico(string acao) {
         historico.push_back(acao);
+    }
+
+    void adicionarProduto(string nome, double preco, int qtd) {
+        double subtotal = preco * qtd;
+        total += subtotal;
+
+        string descricao = nome + " | Qtd: " + to_string(qtd) +
+                           " | Unit: R$ " + formatarValor(preco) +
+                           " | Subtotal: R$ " + formatarValor(subtotal);
+
+        itens.push_back(descricao);
+        nomesProdutos.push_back(nome);
+        subtotaisProdutos.push_back(subtotal);
+        quantidadesProdutos.push_back(qtd);
+
+        registrarHistorico("Adicionado: " + descricao);
+    }
+
+    double calcularBruto() {
+        double soma = 0.0;
+        for (size_t i = 0; i < subtotaisProdutos.size(); i++) {
+            soma += subtotaisProdutos[i];
+        }
+        return soma;
+    }
+
+    double getTotal() {
+        return total;
+    }
+
+    void setTotal(double novoTotal) {
+        total = novoTotal;
     }
 
 public:
@@ -67,20 +83,17 @@ public:
         return soma;
     }
 
-    virtual bool adicionarItem(string nome, double preco, int qtd) = 0;
+    bool adicionarItem(string nome, double preco, int qtd) override = 0;
 
     bool removerItem(string nome) override {
         for (size_t i = 0; i < nomesProdutos.size(); i++) {
             if (nomesProdutos[i] == nome) {
-                total -= subtotaisProdutos[i];
-                if (total < 0.001) {
-                    total = 0.0;
-                }
-
                 nomesProdutos.erase(nomesProdutos.begin() + i);
                 subtotaisProdutos.erase(subtotaisProdutos.begin() + i);
                 quantidadesProdutos.erase(quantidadesProdutos.begin() + i);
                 itens.erase(itens.begin() + i);
+
+                total = calcularBruto();
 
                 registrarHistorico("Item removido: " + nome);
                 return true;
@@ -135,25 +148,13 @@ public:
             return false;
         }
 
-        if (getQuantidadeTotalItens() + qtd > limiteItens) {
+        if (qtd > limiteItens - getQuantidadeTotalItens()) {
             cout << "Erro: Limite de " << limiteItens << " itens atingido no Carrinho Comum!" << endl;
             registrarHistorico("Tentativa bloqueada (limite excedido): " + nome);
             return false;
         }
 
-        double subtotal = preco * qtd;
-        total += subtotal;
-
-        string descricao = nome + " | Qtd: " + to_string(qtd) +
-                           " | Unit: R$ " + formatarValor(preco) +
-                           " | Subtotal: R$ " + formatarValor(subtotal);
-
-        itens.push_back(descricao);
-        nomesProdutos.push_back(nome);
-        subtotaisProdutos.push_back(subtotal);
-        quantidadesProdutos.push_back(qtd);
-
-        registrarHistorico("Adicionado: " + descricao);
+        adicionarProduto(nome, preco, qtd);
         return true;
     }
 
@@ -173,6 +174,15 @@ private:
     double taxaDesconto;
     bool descontoAplicado;
 
+    void atualizarTotal() {
+        double bruto = calcularBruto();
+        if (descontoAplicado) {
+            setTotal(bruto - bruto * (taxaDesconto / 100.0));
+        } else {
+            setTotal(bruto);
+        }
+    }
+
 public:
     CarrinhoPremium(string codigo, string cliente, double taxaDesconto)
         : Carrinho(codigo, cliente) {
@@ -187,24 +197,24 @@ public:
             return false;
         }
 
-        double subtotal = preco * qtd;
-        total += subtotal;
-
-        string descricao = nome + " | Qtd: " + to_string(qtd) +
-                           " | Unit: R$ " + formatarValor(preco) +
-                           " | Subtotal: R$ " + formatarValor(subtotal);
-
-        itens.push_back(descricao);
-        nomesProdutos.push_back(nome);
-        subtotaisProdutos.push_back(subtotal);
-        quantidadesProdutos.push_back(qtd);
-
-        registrarHistorico("Adicionado (sem limite): " + descricao);
+        adicionarProduto(nome, preco, qtd);
+        atualizarTotal();
         return true;
     }
 
+    bool removerItem(string nome) override {
+        bool removido = Carrinho::removerItem(nome);
+        if (removido) {
+            if (getQuantidadeTotalItens() == 0) {
+                descontoAplicado = false;
+            }
+            atualizarTotal();
+        }
+        return removido;
+    }
+
     void aplicarDesconto() override {
-        if (total <= 0) {
+        if (calcularBruto() <= 0) {
             cout << "Carrinho vazio! Adicione produtos antes de aplicar desconto." << endl;
             return;
         }
@@ -214,13 +224,14 @@ public:
             return;
         }
 
-        double valorDesconto = total * (taxaDesconto / 100.0);
-        total -= valorDesconto;
+        double totalAntes = getTotal();
         descontoAplicado = true;
+        atualizarTotal();
+        double valorDesconto = totalAntes - getTotal();
 
         cout << fixed << setprecision(2);
         cout << "Desconto de " << taxaDesconto << "% aplicado! (-R$ " << valorDesconto << ")" << endl;
-        cout << "Novo total: R$ " << total << endl;
+        cout << "Novo total: R$ " << getTotal() << endl;
 
         registrarHistorico("Desconto de " + formatarValor(taxaDesconto) + "% aplicado (-R$ " + formatarValor(valorDesconto) + ")");
     }
@@ -264,15 +275,21 @@ int main() {
         cout << "Escolha uma opcao: ";
 
         if (!(cin >> opcao)) {
+            if (cin.eof()) {
+                break;
+            }
             cin.clear();
             cin.ignore(10000, '\n');
+            opcao = -1;
             cout << "Entrada invalida! Digite um numero." << endl;
             continue;
         }
+        cin.ignore(10000, '\n');
 
         if (opcao == 1) {
             string codigo, cliente;
             int limite;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
@@ -284,12 +301,13 @@ int main() {
             cout << "Nome do cliente: ";
             getline(cin >> ws, cliente);
             cout << "Limite maximo de itens: ";
-            cin >> limite;
-
-            if (limite <= 0) {
-                cout << "O limite deve ser maior que zero!" << endl;
+            if (!(cin >> limite) || limite <= 0) {
+                cin.clear();
+                cin.ignore(10000, '\n');
+                cout << "O limite deve ser um numero maior que zero!" << endl;
                 continue;
             }
+            cin.ignore(10000, '\n');
 
             carrinhos.push_back(new CarrinhoComum(codigo, cliente, limite));
             cout << "Carrinho Comum cadastrado com sucesso!" << endl;
@@ -297,6 +315,7 @@ int main() {
         } else if (opcao == 2) {
             string codigo, cliente;
             double taxa;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
@@ -308,12 +327,13 @@ int main() {
             cout << "Nome do cliente: ";
             getline(cin >> ws, cliente);
             cout << "Taxa de desconto (%): ";
-            cin >> taxa;
-
-            if (taxa <= 0 || taxa > 100) {
+            if (!(cin >> taxa) || taxa <= 0 || taxa > 100) {
+                cin.clear();
+                cin.ignore(10000, '\n');
                 cout << "Taxa invalida! Informe um valor entre 1 e 100." << endl;
                 continue;
             }
+            cin.ignore(10000, '\n');
 
             carrinhos.push_back(new CarrinhoPremium(codigo, cliente, taxa));
             cout << "Carrinho Premium cadastrado com sucesso!" << endl;
@@ -322,6 +342,7 @@ int main() {
             string codigo, nome;
             double preco;
             int qtd;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
@@ -334,9 +355,20 @@ int main() {
             cout << "Nome do produto: ";
             getline(cin >> ws, nome);
             cout << "Preco unitario: R$ ";
-            cin >> preco;
+            if (!(cin >> preco)) {
+                cin.clear();
+                cin.ignore(10000, '\n');
+                cout << "Preco invalido!" << endl;
+                continue;
+            }
             cout << "Quantidade: ";
-            cin >> qtd;
+            if (!(cin >> qtd)) {
+                cin.clear();
+                cin.ignore(10000, '\n');
+                cout << "Quantidade invalida!" << endl;
+                continue;
+            }
+            cin.ignore(10000, '\n');
 
             if (c->adicionarItem(nome, preco, qtd)) {
                 cout << "Produto adicionado com sucesso!" << endl;
@@ -344,6 +376,7 @@ int main() {
 
         } else if (opcao == 4) {
             string codigo, nome;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
@@ -364,6 +397,7 @@ int main() {
 
         } else if (opcao == 5) {
             string codigo;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
@@ -378,6 +412,7 @@ int main() {
 
         } else if (opcao == 6) {
             string codigo;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
@@ -391,6 +426,7 @@ int main() {
 
         } else if (opcao == 7) {
             string codigo;
+
             cout << "Codigo do carrinho: ";
             getline(cin >> ws, codigo);
 
