@@ -5,7 +5,7 @@ Sistema de gerenciamento de carrinhos de compras desenvolvido em **C++** aplican
 Projeto desenvolvido como avaliação prática no curso de **Bacharelado em Ciência da Computação** do **Instituto Federal de Educação, Ciência e Tecnologia do Ceará (IFCE) — Campus Tianguá**.
 
 ---
-
+ 
 ## 📐 Arquitetura e Modelagem UML
 
 O sistema foi projetado separando **contratos de comportamento (interfaces)** da **implementação base (classe abstrata)** e das **regras específicas de negócio (subclasses)**:
