@@ -6,7 +6,7 @@ Projeto desenvolvido como avaliação prática no curso de **Bacharelado em Ciê
 
 ---
  
-## 📐 Arquitetura e Modelagem UML
+## Arquitetura e Modelagem UML
 
 O sistema foi projetado separando **contratos de comportamento (interfaces)** da **implementação base (classe abstrata)** e das **regras específicas de negócio (subclasses)**:
 
