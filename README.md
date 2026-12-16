@@ -1,4 +1,4 @@
-## 🛒 Sistema de Carrinho de Compras — POO com Interfaces em C++
+## Sistema de Carrinho de Compras — POO com Interfaces em C++
 
 Sistema de gerenciamento de carrinhos de compras desenvolvido em **C++** aplicando os pilares da **Programação Orientada a Objetos (POO)**. O projeto modela diferentes perfis de compra (**Carrinho Comum** e **Carrinho Premium**) utilizando interfaces, classes abstratas, herança, polimorfismo em tempo de execução e registro completo de histórico de transações.
 
@@ -18,7 +18,7 @@ O sistema foi projetado separando **contratos de comportamento (interfaces)** da
 
 ---
 
-## ⚙️ Funcionalidades do Sistema
+## Funcionalidades do Sistema
 
 A aplicação conta com um menu interativo via terminal com as seguintes operações:
 
@@ -33,7 +33,7 @@ A aplicação conta com um menu interativo via terminal com as seguintes operaç
 
 ---
 
-## 🛠️ Conceitos e Tecnologias Aplicados
+## Conceitos e Tecnologias Aplicados
 
 * **Linguagem:** C++ (padrão C++11 ou superior)
 * **Paradigma:** Programação Orientada a Objetos (POO)
@@ -46,7 +46,7 @@ A aplicação conta com um menu interativo via terminal com as seguintes operaç
 
 ---
 
-## 🚀 Como Compilar e Executar
+## Como Compilar e Executar
 
 Certifique-se de possuir um compilador C++ instalado (como **GCC/G++**, **Clang** ou **MSVC**).
 
